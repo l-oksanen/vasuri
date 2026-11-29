@@ -1,0 +1,14 @@
+name = "vasuri"
+defaultTargets = ["Vasuri"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "verso"
+git = "https://github.com/leanprover/verso"
+rev = "6674cf83c82a2c260bf5827d44e58f26568f7cbe"  # v4.36.0
+
+[[lean_lib]]
+name = "Vasuri"
