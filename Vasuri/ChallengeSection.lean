@@ -1,6 +1,7 @@
 import VersoManual
 import Vasuri.Citation
 import Vasuri.Remark
+import Vasuri.Unit
 
 /-!
 # A challenge section, whole
@@ -207,6 +208,7 @@ def challengeSection : BlockCommandOf ChallengeSectionConfig
       let ref ← try runWithOpenDecls (resolveReference (mkIdent k.toName))
         catch e => throwError m!"{e.toMessageData}, cited in {where_}`{mod}`"
       refs := refs.push (← ``(($(quote k), $(quote ref.toString), $(mkIdent ref))))
-    ``(Lean.Doc.Block.concat (itemBlocks $(quote out) [$refs,*]))
+    ``(Lean.Doc.Block.other (Block.challengeUnit $(quote (unitName mod sec?)))
+        (itemBlocks $(quote out) [$refs,*]))
 
 end Vasuri
