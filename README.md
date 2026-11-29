@@ -14,6 +14,17 @@ with `sorry`, checked against a solution by `lake comparator`.
   and renders as "Saad (2003, Algorithm 9.1)", linked to its entry in `{bibliography}`, which
   lists every reference cited. In a module doc shown by `{challengeSection}`, the same citation is
   the link `[Algorithm 9.1](cite:saad2003)`.
+- In a module doc shown by `{challengeSection}`, a block quote that begins with a marker in bold
+  capitals is a remark, shown as a titled box: `**FIX**`, "Suggested upstream fix", and
+  `**LITERATURE**`, "Comparison with literature". Further lines of the quote are indented:
+
+  ```
+  > **FIX** The solver counts the iteration that breaks down, …
+    further lines indented.
+  ```
+
+  An unknown marker is an error. Remarks live in the files under review, so the document's own
+  text has none.
 - `{mathDocstring N}` is Verso's `{docstring N}` with `$…$` in the Markdown read as math, as
   doc-gen4 reads it.
 

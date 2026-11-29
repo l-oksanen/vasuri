@@ -1,5 +1,6 @@
 import VersoManual
 import Vasuri.Citation
+import Vasuri.Remark
 
 /-!
 # A challenge section, whole
@@ -165,7 +166,7 @@ def itemBlocks (json : String) (refs : List (String × String × Reference)) : A
       | .modDoc doc =>
         out := flush out code
         code := #[]
-        out := out ++ doc.text.map (resolveCitations refs ∘ loadBlock)
+        out := out ++ doc.text.map (resolveRemarks ∘ resolveCitations refs ∘ loadBlock)
       | _ => pure ()
   return flush out code
 where
@@ -190,6 +191,13 @@ def challengeSection : BlockCommandOf ChallengeSectionConfig
     let out := Json.compress <| Json.mkObj [
       ("module", toJson mod.toString), ("items", toJson (exportItems items)),
       ("images", toJson (#[] : Array String))]
+    let markers := items.flatMap fun i => i.code.flatMap fun
+      | .modDoc doc => doc.text.flatMap remarkMarkers
+      | _ => #[]
+    for m in markers do
+      unless (remarkTitles.lookup m).isSome do
+        throwError m!"Unknown remark marker `{m}` in {where_}`{mod}`; the markers are \
+          {", ".intercalate (remarkTitles.map (s!"`{·.1}`"))}"
     let keys := items.flatMap fun i => i.code.flatMap fun
       | .modDoc doc => doc.text.flatMap citationKeys
       | _ => #[]
