@@ -5,7 +5,8 @@ import Vasuri.Remark
 /-!
 # A challenge section, whole
 
-`{challengeSection M S}` shows section `S` of challenge module `M` as it stands in the source: its
+`{challengeSection M S}` shows section `S` of challenge module `M` (also opened as
+`noncomputable section S`) as it stands in the source: its
 Verso module docs as prose and every other command (`variable`, declarations, examples) as
 highlighted code, in source order. `{challengeSection M}` shows a module without sections whole.
 Theorems are cut before `:= sorry`. Not shown: `section`, `end`, `open`, `set_option` and
@@ -122,7 +123,7 @@ def sectionBounds (items : Array ModuleItem') (sec : Option Name) : Except Strin
       | _ => none).splitToList Char.isWhitespace |>.filter (!·.isEmpty)
   let some start := items.findIdx? fun i =>
       i.kind == ``Lean.Parser.Command.section &&
-      words i == ["section", s.toString]
+      (words i).dropWhile (· ∈ ["noncomputable", "public"]) == ["section", s.toString]
     | throw s!"No section `{s}`"
   let some stop := (items.extract (start + 1)).findIdx? fun i =>
       i.kind == ``Lean.Parser.Command.end &&
