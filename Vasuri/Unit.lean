@@ -7,6 +7,9 @@ What `{challengeSection}` shows is a unit, the part of the challenge a reviewer 
 set apart on the page: a badge in the left margin at its start names it, hovering over the badge
 draws a bar in the margin along the whole unit, and clicking the badge keeps the bar until
 something else is clicked. The left margin of the page is widened to make room for them.
+
+`Block.allUnitsShown` checks, once the document has been traversed, that the units shown of a
+library are exactly those `{allUnitsShown}` found in its modules, each shown once.
 -/
 
 open Lean Verso Doc
@@ -73,8 +76,8 @@ document.addEventListener('click', (event) => {
 });
 "
 
-/-- The name of a unit as the reader sees it: the module's path below the challenge's root, and
-the section after `#`, as in `KrylovMethod/CG#Iterates`. -/
+/-- The name of a unit as the reader sees it: the module's path below the root of its library,
+and the section after `#`, as in `KrylovMethod/CG#Iterates`. -/
 def unitName (mod : Name) (sec? : Option Name) : String :=
   let path := match mod.components with
     | [m] => [m]
@@ -82,16 +85,34 @@ def unitName (mod : Name) (sec? : Option Name) : String :=
     | [] => []
   "/".intercalate (path.map (·.toString)) ++ (sec?.map (s!"#{·}") |>.getD "")
 
-block_extension Block.challengeUnit (name : String) where
-  data := toJson name
-  traverse _ _ _ := pure none
+/-- The key of a unit: its module and the section after `#`, as in
+`Challenge.KrylovMethod.CG#Iterates`. -/
+def unitKey (mod : Name) (sec? : Option Name) : String :=
+  mod.toString ++ (sec?.map (s!"#{·}") |>.getD "")
+
+/-- The units shown in the document, recorded by the traverse pass: for each key, the ids of the
+blocks that show it. -/
+def shownKey : Name := `Vasuri.shownUnits
+
+block_extension Block.challengeUnit (key : String) (name : String) where
+  data := toJson (key, name)
+  traverse id data _ := do
+    let .ok ((key, _) : String × String) := fromJson? data
+      | reportError s!"Bad unit data: {data.compress}"; pure none
+    let shown : Json := match (← get).get? shownKey with
+      | some (.ok j) => j
+      | _ => Json.mkObj []
+    let ids : Array Json := (shown.getObjValAs? (Array Json) key).toOption.getD #[]
+    unless ids.contains (toJson id) do
+      modify (·.set `Vasuri.shownUnits (shown.setObjVal! key (toJson (ids.push (toJson id)))))
+    pure none
   toTeX := none
   extraCss := [unitCss]
   extraJs := [unitJs]
   toHtml :=
     open Doc.Html.HtmlT in
     some fun _goI goB _id data contents => do
-      let .ok (name : String) := fromJson? data
+      let .ok ((_, name) : String × String) := fromJson? data
         | reportError s!"Bad unit data: {data.compress}"; pure .empty
       pure html%{
         <div class="challenge-unit">
@@ -100,5 +121,28 @@ block_extension Block.challengeUnit (name : String) where
           </button>
           {← contents.mapM goB}
         </div>}
+
+block_extension Block.allUnitsShown (root : String) (expected : Array String) where
+  data := toJson (root, expected)
+  traverse _ _ _ := pure none
+  toTeX := none
+  toHtml :=
+    open Doc.Html.HtmlT in
+    some fun _goI _goB _id data _ => do
+      let .ok ((root, expected) : String × Array String) := fromJson? data
+        | reportError s!"Bad unit data: {data.compress}"; pure .empty
+      let shown : Array (String × Nat) := match (← state).get? shownKey with
+        | some (.ok (j : Json)) => match j.getObj? with
+          | .ok o => o.toArray.map fun ⟨k, v⟩ => (k, (v.getArr?.toOption.map (·.size)).getD 0)
+          | .error _ => #[]
+        | _ => #[]
+      let underRoot (k : String) := k == root || k.startsWith (root ++ ".")
+      for k in expected do
+        unless shown.any (·.1 == k) do reportError s!"Unit `{k}` is not shown in the document"
+      for (k, n) in shown do
+        if underRoot k && !expected.contains k then
+          reportError s!"`{k}` is shown, but is not a unit of `{root}`"
+        if underRoot k && n > 1 then reportError s!"Unit `{k}` is shown {n} times"
+      pure .empty
 
 end Vasuri

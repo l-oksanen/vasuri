@@ -114,21 +114,30 @@ def cutSorry (hl : Highlighted) : Highlighted := Id.run do
       return (takeLeaves tokens[j - 1]!.2 hl).1
   return hl
 
+/-- The words of the code of an item. -/
+def itemWords (i : ModuleItem') : List String :=
+  (" ".intercalate <| i.code.toList.filterMap fun
+    | .highlighted hl => some hl.toString
+    | _ => none).splitToList Char.isWhitespace |>.filter (!·.isEmpty)
+
+/-- The name of the section an item opens, past its attributes and modifiers: `some none` for an
+unnamed section, `none` for an item that opens no section. -/
+def sectionName? (i : ModuleItem') : Option (Option String) :=
+  if i.kind != ``Lean.Parser.Command.section then none
+  else
+    match (itemWords i).dropWhile (fun w => w.startsWith "@[" || w ∈ ["noncomputable", "public"]) with
+    | ["section", n] => some (some n)
+    | _ => some none
+
 /-- The section of `items` named `sec`, as the indices of its first and last items, inside its
 `section` and `end`; for `none`, the whole module. -/
 def sectionBounds (items : Array ModuleItem') (sec : Option Name) : Except String (Nat × Nat) := do
   let some s := sec | return (0, items.size)
-  let words (i : ModuleItem') : List String :=
-    (" ".intercalate <| i.code.toList.filterMap fun
-      | .highlighted hl => some hl.toString
-      | _ => none).splitToList Char.isWhitespace |>.filter (!·.isEmpty)
-  let some start := items.findIdx? fun i =>
-      i.kind == ``Lean.Parser.Command.section &&
-      (words i).dropWhile (· ∈ ["noncomputable", "public"]) == ["section", s.toString]
+  let some start := items.findIdx? (sectionName? · == some (some s.toString))
     | throw s!"No section `{s}`"
   let some stop := (items.extract (start + 1)).findIdx? fun i =>
       i.kind == ``Lean.Parser.Command.end &&
-      (words i).take 2 == ["end", s.toString]
+      (itemWords i).take 2 == ["end", s.toString]
     | throw s!"No end of section `{s}`"
   return (start + 1, start + 1 + stop)
 
@@ -136,6 +145,31 @@ def hidden : List Name :=
   [``Lean.Parser.Module.header, ``Lean.Parser.Command.section, ``Lean.Parser.Command.end,
     ``Lean.Parser.Command.namespace, ``Lean.Parser.Command.open,
     ``Lean.Parser.Command.set_option, ``Lean.Parser.Command.eoi]
+
+/-- The units of a module: its named sections that are not inside another named section, or, if
+it has none, the module itself (`none`) when it has anything to show. A command outside the named
+sections of a module that has some is an error, since it would be neither shown nor attested. -/
+def moduleUnits (items : Array ModuleItem') : Except String (Array (Option String)) := do
+  let mut units : Array String := #[]
+  let mut stack : List (Option String) := []
+  let mut outside : Array String := #[]
+  for item in items do
+    let inNamed := stack.any (·.isSome)
+    if let some n? := sectionName? item then
+      if let some n := n? then
+        unless inNamed do units := units.push n
+      stack := n? :: stack
+    else if item.kind == ``Lean.Parser.Command.namespace then
+      stack := none :: stack
+    else if item.kind == ``Lean.Parser.Command.end then
+      stack := stack.drop 1
+    else if !hidden.contains item.kind && !inNamed then
+      outside := outside.push ((itemWords item).take 3 |> " ".intercalate)
+  if units.isEmpty then
+    return if outside.isEmpty then #[] else #[none]
+  unless outside.isEmpty do
+    throw s!"Outside its named sections: {", ".intercalate (outside.toList.map (s!"`{·} …`"))}"
+  return units.map some
 
 /-- What a section shows: its module docs and code, in order, theorems cut, docstrings dropped. -/
 def sectionItems (items : Array ModuleItem') (start stop : Nat) : Except String (Array ModuleItem') := do
@@ -208,7 +242,30 @@ def challengeSection : BlockCommandOf ChallengeSectionConfig
       let ref ← try runWithOpenDecls (resolveReference (mkIdent k.toName))
         catch e => throwError m!"{e.toMessageData}, cited in {where_}`{mod}`"
       refs := refs.push (← ``(($(quote k), $(quote ref.toString), $(mkIdent ref))))
-    ``(Lean.Doc.Block.other (Block.challengeUnit $(quote (unitName mod sec?)))
+    ``(Lean.Doc.Block.other (Block.challengeUnit $(quote (unitKey mod sec?)) $(quote (unitName mod sec?)))
         (itemBlocks $(quote out) [$refs,*]))
+
+structure AllUnitsShownConfig where
+  root : Name
+
+instance {m : Type → Type} [Monad m] [MonadError m] : FromArgs AllUnitsShownConfig m where
+  fromArgs := AllUnitsShownConfig.mk <$> .positional `root .name
+
+/-- `{allUnitsShown R}` checks, when the document is rendered, that it shows every unit of the
+modules of library `R` exactly once, and nothing else of them. -/
+@[block_command]
+def allUnitsShown : BlockCommandOf AllUnitsShownConfig
+  | ⟨root⟩ => do
+    let mods := (← getEnv).header.moduleNames.filter (·.getRoot == root)
+    let mut expected : Array String := #[]
+    for mod in mods do
+      let json ← loadModuleJson "." mod.toString
+      let litMod ← match loadJsonString json s!"literate export of {mod}" with
+        | .ok m => pure m
+        | .error e => throwError e
+      match moduleUnits litMod.contents with
+      | .ok units => expected := expected ++ units.map (unitKey mod <| ·.map (·.toName))
+      | .error e => throwError m!"{e} in `{mod}`"
+    ``(Lean.Doc.Block.other (Block.allUnitsShown $(quote root.toString) $(quote expected)) #[])
 
 end Vasuri

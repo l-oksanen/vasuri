@@ -1,11 +1,13 @@
 import VersoManual
+import Vasuri.Unit
 
 /-!
 # Citations
 
 A reference is a constant of type `Vasuri.Reference`. A citation of it renders as
 "Saad (2003, Algorithm 9.1)", linked to its entry in the bibliography, `{bibliography}`, which
-lists every reference cited in the document, sorted by author and year. A citation is written
+lists every reference of the module that declares them, as one unit, sorted by author and year;
+each must be cited. A citation is written
 `{citation saad2003}[Algorithm 9.1]` in the document and `[Algorithm 9.1](cite:saad2003)` in a
 module doc shown by `{challengeSection}`. The locator of the role may be empty; that of the link
 may not, since Lean's parser requires link text. The name is resolved
@@ -87,7 +89,8 @@ def Reference.html (r : Reference) (id : Slug) : Html :=
       {Lean.Html.text s!"{edition}. {r.publisher}, {r.year}."}
     </p>}
 
-block_extension Block.bibliography where
+block_extension Block.bibliography (refs : Array (String × Reference)) where
+  data := toJson refs
   traverse _ _ _ := do
     let path ← (·.path) <$> read
     match (← get).get? bibliographyKey with
@@ -98,13 +101,20 @@ block_extension Block.bibliography where
   toTeX := none
   toHtml :=
     open Doc.Html.HtmlT in
-    some fun _goI _goB _id _data _ => do
-      let cited : Array (String × Reference) := match (← state).get? citedKey with
+    some fun _goI _goB _id data _ => do
+      let .ok (refs : Array (String × Reference)) := fromJson? data
+        | reportError s!"Bad bibliography data: {data.compress}"; pure .empty
+      let cited : Array String := match (← state).get? citedKey with
         | some (.ok (j : Json)) => match j.getObj? with
-          | .ok o => o.toArray.filterMap fun ⟨k, v⟩ => (fromJson? v).toOption.map (k, ·)
+          | .ok o => o.toArray.map (·.1)
           | .error _ => #[]
         | _ => #[]
-      let sorted := cited.qsort fun (_, a) (_, b) =>
+      for (name, _) in refs do
+        unless cited.contains name do reportError s!"Reference `{name}` is never cited"
+      for name in cited do
+        unless refs.any (·.1 == name) do
+          reportError s!"`{name}` is cited but not in the bibliography's module"
+      let sorted := refs.qsort fun (_, a) (_, b) =>
         ((compare a.lastNames b.lastNames).then <|
           (compare a.year b.year).then (compare a.title b.title)) == .lt
       pure <| Lean.Html.seq <| sorted.map fun (name, r) => r.html (entryId name)
@@ -133,9 +143,24 @@ def citation : RoleExpanderOf CitationConfig
     ``(Lean.Doc.Inline.other (Inline.citation $(quote name.toString) $(mkIdent name))
         #[$(← content.mapM elabInline),*])
 
+structure BibliographyConfig where
+  module : Name
+
+instance {m : Type → Type} [Monad m] [MonadError m] : FromArgs BibliographyConfig m where
+  fromArgs := BibliographyConfig.mk <$> .positional `module .name
+
+/-- `{bibliography M}` lists every reference declared in module `M`, as one unit: the references
+are read, and attested, as a whole. Every one must be cited, and nothing else may be. -/
 @[block_command]
-def bibliography : BlockCommandOf Unit
-  | () => ``(Lean.Doc.Block.other Block.bibliography #[])
+def bibliography : BlockCommandOf BibliographyConfig
+  | ⟨mod⟩ => do
+    let env ← getEnv
+    let some idx := env.getModuleIdx? mod | throwError m!"Module `{mod}` is not imported"
+    let names := env.header.moduleData[idx.toNat]!.constNames.filter fun n =>
+      (env.find? n).any (·.type.isConstOf ``Reference)
+    let refs ← names.mapM fun n => ``(($(quote n.toString), $(mkIdent n)))
+    ``(Lean.Doc.Block.other (Block.challengeUnit $(quote (unitKey mod none)) $(quote (unitName mod none)))
+        #[Lean.Doc.Block.other (Block.bibliography #[$refs,*]) #[]])
 
 /-- The blocks with each link `[locator](cite:key)` turned into a citation. `refs` gives, for each
 key as written, the name of its constant and its reference. -/
