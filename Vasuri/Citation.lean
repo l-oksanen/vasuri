@@ -7,7 +7,8 @@ A reference is a constant of type `Vasuri.Reference`. A citation of it renders a
 "Saad (2003, Algorithm 9.1)", linked to its entry in the bibliography, `{bibliography}`, which
 lists every reference cited in the document, sorted by author and year. A citation is written
 `{citation saad2003}[Algorithm 9.1]` in the document and `[Algorithm 9.1](cite:saad2003)` in a
-module doc shown by `{challengeSection}`; the bracketed locator may be empty. The name is resolved
+module doc shown by `{challengeSection}`. The locator of the role may be empty; that of the link
+may not, since Lean's parser requires link text. The name is resolved
 where the role or the command is used, so `open` applies, and an unknown name is an error.
 
 Verso's own citations are not used: they have no entry type for books and ignore the locator.
