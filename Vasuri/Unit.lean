@@ -6,7 +6,10 @@ import VersoManual
 What `{challengeSection}` shows is a unit, the part of the challenge a reviewer signs off. It is
 set apart on the page: a badge in the left margin at its start names it, hovering over the badge
 draws a bar in the margin along the whole unit, and clicking the badge keeps the bar until
-something else is clicked. The left margin of the page is widened to make room for them.
+something else is clicked. Clicking also copies the command that attests the unit,
+`runko attest UNIT HASH`, with the unit's hash read when the page is rendered from the file
+runko writes (option `vasuri.unitHashes`). The left margin of the page is widened to make room for
+them.
 
 `Block.allUnitsShown` checks, once the document has been traversed, that the units shown of a
 library are exactly those `{allUnitsShown}` found in its modules, each shown once.
@@ -72,9 +75,27 @@ document.addEventListener('click', (event) => {
   for (const pinned of document.querySelectorAll('.challenge-unit.unit-pinned')) {
     if (pinned !== unit) pinned.classList.remove('unit-pinned');
   }
-  if (unit) unit.classList.toggle('unit-pinned');
+  if (!unit) return;
+  unit.classList.toggle('unit-pinned');
+  const command = badge.dataset.command;
+  const copied = () => {
+    badge.textContent = '✓';
+    setTimeout(() => { badge.textContent = '§'; }, 1000);
+  };
+  const fallback = () => window.prompt('Copy the command', command);
+  if (navigator.clipboard) navigator.clipboard.writeText(command).then(copied, fallback);
+  else fallback();
 });
 "
+
+register_option vasuri.unitHashes : String := {
+  defValue := "../.lake/build/liini/units.json"
+  descr := "The file of the units' hashes that runko writes, relative to the document's package"
+}
+
+/-- The file of the units' hashes, as an absolute path. -/
+def unitHashFile {m : Type → Type} [Monad m] [MonadOptions m] [MonadLiftT IO m] : m String := do
+  return ((← (IO.currentDir : IO _)) / vasuri.unitHashes.get (← getOptions)).normalize.toString
 
 /-- The name of a unit as the reader sees it: the module's path below the root of its library,
 and the section after `#`, as in `KrylovMethod/CG#Iterates`. -/
@@ -94,10 +115,10 @@ def unitKey (mod : Name) (sec? : Option Name) : String :=
 blocks that show it. -/
 def shownKey : Name := `Vasuri.shownUnits
 
-block_extension Block.challengeUnit (key : String) (name : String) where
-  data := toJson (key, name)
+block_extension Block.challengeUnit (key : String) (name : String) (hashFile : String) where
+  data := toJson (key, name, hashFile)
   traverse id data _ := do
-    let .ok ((key, _) : String × String) := fromJson? data
+    let .ok ((key, _, _) : String × String × String) := fromJson? data
       | reportError s!"Bad unit data: {data.compress}"; pure none
     let shown : Json := match (← get).get? shownKey with
       | some (.ok j) => j
@@ -112,11 +133,19 @@ block_extension Block.challengeUnit (key : String) (name : String) where
   toHtml :=
     open Doc.Html.HtmlT in
     some fun _goI goB _id data contents => do
-      let .ok ((_, name) : String × String) := fromJson? data
+      let .ok ((_, name, hashFile) : String × String × String) := fromJson? data
         | reportError s!"Bad unit data: {data.compress}"; pure .empty
+      let hashes : Except IO.Error String ← (IO.FS.readFile hashFile).toBaseIO
+      let hash? : Option String := do
+        let j ← (Json.parse (← hashes.toOption)).toOption
+        (j.getObjValAs? String name).toOption
+      let (title, command) := match hash? with
+        | some h => (s!"{name} {h}", s!"runko attest {name} {h}")
+        | none => (s!"{name} (no hash: run runko gen)", s!"runko attest {name}")
       pure html%{
         <div class="challenge-unit">
-          <button class="unit-badge" type="button" title={name} aria-label={s!"Unit {name}"}>
+          <button class="unit-badge" type="button" title={title} aria-label={s!"Unit {name}"}
+            data-command={command}>
             {Lean.Html.text "§"}
           </button>
           {← contents.mapM goB}

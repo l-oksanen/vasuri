@@ -242,7 +242,8 @@ def challengeSection : BlockCommandOf ChallengeSectionConfig
       let ref ← try runWithOpenDecls (resolveReference (mkIdent k.toName))
         catch e => throwError m!"{e.toMessageData}, cited in {where_}`{mod}`"
       refs := refs.push (← ``(($(quote k), $(quote ref.toString), $(mkIdent ref))))
-    ``(Lean.Doc.Block.other (Block.challengeUnit $(quote (unitKey mod sec?)) $(quote (unitName mod sec?)))
+    ``(Lean.Doc.Block.other (Block.challengeUnit $(quote (unitKey mod sec?)) $(quote (unitName mod sec?))
+        $(quote (← unitHashFile)))
         (itemBlocks $(quote out) [$refs,*]))
 
 structure AllUnitsShownConfig where
