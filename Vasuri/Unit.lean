@@ -89,7 +89,7 @@ document.addEventListener('click', (event) => {
 "
 
 register_option vasuri.unitHashes : String := {
-  defValue := "../.lake/build/liini/units.json"
+  defValue := "../.lake/build/runko/units.json"
   descr := "The file of the units' hashes that runko writes, relative to the document's package"
 }
 
