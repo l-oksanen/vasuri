@@ -4,12 +4,11 @@ Tools for [Verso](https://github.com/leanprover/verso) documents in the `Manual`
 documenting Lean code that is reviewed through a challenge: Lean files that state the theorems
 with `sorry`, checked against a solution by `lake comparator`.
 
-- `{challengeSection M S}` shows section `S` of module `M` whole, in source order: its Verso
-  module docs (`doc.verso`) as prose and its other commands, `variable` lines included, as
-  highlighted code. Theorems are cut before `:= sorry`; `section`, `end`, `namespace`, `open`,
-  `set_option` and declaration docstrings are not shown. `{challengeSection M}` shows a module
-  without named sections. The module is read through Verso's literate export, so the document's
-  workspace must require the module's package.
+- `{challengeSection M}` shows module `M` whole, in source order: its Verso module docs
+  (`doc.verso`) as prose and its other commands, `variable` lines included, as highlighted code.
+  Theorems are cut before `:= sorry`; the header, `section`, `end`, `namespace`, `open`,
+  `set_option` and declaration docstrings are not shown. The module is read through Verso's
+  literate export, so the document's workspace must require the module's package.
 - `{citation saad2003}[Algorithm 9.1]` cites a reference, a constant of type `Vasuri.Reference`,
   and renders as "Saad (2003, Algorithm 9.1)", linked to its entry in `{bibliography}`, which
   lists every reference cited. In a module doc shown by `{challengeSection}`, the same citation is

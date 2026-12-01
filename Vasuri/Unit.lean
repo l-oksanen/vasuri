@@ -97,19 +97,18 @@ register_option vasuri.unitHashes : String := {
 def unitHashFile {m : Type → Type} [Monad m] [MonadOptions m] [MonadLiftT IO m] : m String := do
   return ((← (IO.currentDir : IO _)) / vasuri.unitHashes.get (← getOptions)).normalize.toString
 
-/-- The name of a unit as the reader sees it: the module's path below the root of its library,
-and the section after `#`, as in `KrylovMethod/CG#Iterates`. -/
-def unitName (mod : Name) (sec? : Option Name) : String :=
+/-- The name of a unit as the reader sees it: the module's path below the root of its library, as
+in `KrylovMethod/CG/Iterates`. -/
+def unitName (mod : Name) : String :=
   let path := match mod.components with
     | [m] => [m]
     | _ :: ms => ms
     | [] => []
-  "/".intercalate (path.map (·.toString)) ++ (sec?.map (s!"#{·}") |>.getD "")
+  "/".intercalate (path.map (·.toString))
 
-/-- The key of a unit: its module and the section after `#`, as in
-`Challenge.KrylovMethod.CG#Iterates`. -/
-def unitKey (mod : Name) (sec? : Option Name) : String :=
-  mod.toString ++ (sec?.map (s!"#{·}") |>.getD "")
+/-- The key of a unit: its module, as in `Challenge.KrylovMethod.CG.Iterates`. -/
+def unitKey (mod : Name) : String :=
+  mod.toString
 
 /-- The units shown in the document, recorded by the traverse pass: for each key, the ids of the
 blocks that show it. -/

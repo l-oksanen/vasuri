@@ -159,7 +159,7 @@ def bibliography : BlockCommandOf BibliographyConfig
     let names := env.header.moduleData[idx.toNat]!.constNames.filter fun n =>
       (env.find? n).any (·.type.isConstOf ``Reference)
     let refs ← names.mapM fun n => ``(($(quote n.toString), $(mkIdent n)))
-    ``(Lean.Doc.Block.other (Block.challengeUnit $(quote (unitKey mod none)) $(quote (unitName mod none))
+    ``(Lean.Doc.Block.other (Block.challengeUnit $(quote (unitKey mod)) $(quote (unitName mod))
         $(quote (← unitHashFile)))
         #[Lean.Doc.Block.other (Block.bibliography #[$refs,*]) #[]])
 
