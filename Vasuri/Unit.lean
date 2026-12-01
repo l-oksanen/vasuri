@@ -3,7 +3,7 @@ import VersoManual
 /-!
 # Units on the page
 
-What `{challengeSection}` shows is a unit, the part of the challenge a reviewer signs off. It is
+What `{challengeModule}` shows is a unit, the part of the challenge a reviewer signs off. It is
 set apart on the page: a badge in the left margin at its start names it, hovering over the badge
 draws a bar in the margin along the whole unit, and clicking the badge keeps the bar until
 something else is clicked. Clicking also copies the command that attests the unit,

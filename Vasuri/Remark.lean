@@ -3,7 +3,7 @@ import VersoManual
 /-!
 # Remarks
 
-In a module doc shown by `{challengeSection}`, a block quote whose first paragraph begins with a
+In a module doc shown by `{challengeModule}`, a block quote whose first paragraph begins with a
 marker, bold text in capitals, is a remark:
 
 ```

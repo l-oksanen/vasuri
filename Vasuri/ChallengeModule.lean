@@ -6,7 +6,7 @@ import Vasuri.Unit
 /-!
 # A challenge module, whole
 
-`{challengeSection M}` shows challenge module `M` as it stands in the source: its Verso module
+`{challengeModule M}` shows challenge module `M` as it stands in the source: its Verso module
 docs as prose and every other command (`variable`, declarations, examples) as highlighted code, in
 source order. Theorems are cut before `:= sorry`. Not shown: the header, `section`, `end`,
 `namespace`, `open`, `set_option` and declaration docstrings, which are not attested.
@@ -25,11 +25,11 @@ open Verso.Genre.Manual.InlineLean.Scopes (runWithOpenDecls)
 
 namespace Vasuri
 
-structure ChallengeSectionConfig where
+structure ChallengeModuleConfig where
   module : Name
 
-instance {m : Type → Type} [Monad m] [MonadError m] : FromArgs ChallengeSectionConfig m where
-  fromArgs := ChallengeSectionConfig.mk <$> .positional `module .name
+instance {m : Type → Type} [Monad m] [MonadError m] : FromArgs ChallengeModuleConfig m where
+  fromArgs := ChallengeModuleConfig.mk <$> .positional `module .name
 
 /-- The leaves of highlighted code, in order. -/
 partial def leaves : Highlighted → Array Highlighted
@@ -159,7 +159,7 @@ where
       .seq (code.toList.intersperse (.text "\n\n")).toArray) #[])
 
 @[block_command]
-def challengeSection : BlockCommandOf ChallengeSectionConfig
+def challengeModule : BlockCommandOf ChallengeModuleConfig
   | ⟨mod⟩ => do
     let json ← loadModuleJson "." mod.toString
     let litMod ← match loadJsonString json s!"literate export of {mod}" with
